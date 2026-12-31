@@ -1,5 +1,16 @@
 # Nhật ký thay đổi — IDC Harness
 
+## 1.4.4 — 2026-12-31
+
+### Bot chỉ đọc: tool tên mơ hồ không còn lọt qua
+
+- Trước đây, một công cụ ngoài (MCP) chưa khai rõ là đọc hay ghi mà tên nghe hiền — ví dụ `manage_task` — sẽ được coi là công cụ đọc, nên bot ở mức Chỉ đọc vẫn gọi được. Từ bản này, công cụ chưa khai chỉ được coi là đọc khi tên có động từ đọc rõ ràng (get, list, search, fetch…); tên mơ hồ sẽ bị coi là ghi và bị chặn ở mức Chỉ đọc.
+- Các công cụ đã khai rõ đọc/ghi trong cấu hình kết nối không đổi gì. Công cụ đọc của kết nối tự thêm mà tên không có động từ đọc rõ ràng có thể bị chặn ở mức Chỉ đọc — khi đó khai rõ nó là công cụ đọc trong cấu hình kết nối là dùng lại được.
+
+### Bạn cần làm sau khi cập nhật
+
+- Không cần làm gì. Nếu bot nhóm báo một công cụ đọc quen thuộc bị chặn, khai rõ công cụ đó là "đọc" trong cấu hình kết nối tương ứng.
+
 ## 1.4.3 — 2026-11-14
 
 ### Sửa lỗi nút Cập nhật bị kẹt sau khi lên bản mới

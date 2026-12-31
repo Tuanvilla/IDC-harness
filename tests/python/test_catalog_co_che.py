@@ -200,7 +200,8 @@ for tool, mong in LOAI.items():
     check("phân loại " + tool + " -> " + mong, got == mong, got)
 
 # Tool KHÔNG khai trong tool_meta rơi xuống heuristic tên: có dấu hiệu ghi thì là "write",
-# còn lại là "read". KHÔNG có nhánh nào tự đoán ra "danger" - và đó là điều quan trọng nhất
+# có động từ đọc rõ ràng mới là "read", tên mơ hồ thì "write" (fail-closed). KHÔNG có nhánh
+# nào tự đoán ra "danger" - và đó là điều quan trọng nhất
 # phải biết về tầng này:
 #
 #   Mức NGUY HIỂM chỉ tồn tại khi connector TỰ KHAI nó.
@@ -213,7 +214,22 @@ for tool, mong in LOAI.items():
 check("tool lạ có dấu hiệu ghi -> write (KHÔNG tự thành danger)",
       mc.classify(KHUON_QUYEN, "delete_dns_record") == "write",
       mc.classify(KHUON_QUYEN, "delete_dns_record"))
-check("tool lạ không dấu hiệu gì -> read", mc.classify(KHUON_QUYEN, "list_domains") == "read")
+check("tool lạ có động từ đọc rõ ràng -> read", mc.classify(KHUON_QUYEN, "list_domains") == "read")
+# Tên mơ hồ không động từ đọc → "ghi" (fail-closed). Đây là lỗ manage_task từng lọt qua
+# mức Chỉ đọc của bot nhóm: tên hiền, không dấu hiệu ghi, nên heuristic cũ xếp là đọc.
+for _ten_mo_ho in ("manage_task", "handle_ticket", "do_action", "run_job"):
+    check("tool tên mơ hồ " + _ten_mo_ho + " -> write",
+          mc.classify(KHUON_QUYEN, _ten_mo_ho) == "write",
+          mc.classify(KHUON_QUYEN, _ten_mo_ho))
+check("CANARY: mức Chỉ đọc chặn manage_task",
+      not mc.allowed(KHUON_QUYEN, "readonly", "full", "manage_task")[0])
+check("mức Ghi nháp vẫn chạy được manage_task (ghi thường, không phải danger)",
+      mc.allowed(KHUON_QUYEN, "safe", "full", "manage_task")[0])
+# Động từ đọc phải là từ nguyên vẹn, và dấu hiệu ghi thắng động từ đọc.
+check("động từ đọc camelCase -> read", mc.classify(KHUON_QUYEN, "getDNSRecords") == "read")
+check("'get' nằm trong 'target' không tính là động từ đọc",
+      mc.classify(KHUON_QUYEN, "target_listeners") == "write")
+check("có cả đọc lẫn ghi -> write", mc.classify(KHUON_QUYEN, "get_or_create_record") == "write")
 
 # Khai theo GLOB là đường duy nhất phủ nổi hàng trăm tool. Hostinger dựa hoàn toàn vào nó
 # (`DNS_delete*V1`), nên hỏng cái này là hỏng lặng lẽ trên diện rộng.

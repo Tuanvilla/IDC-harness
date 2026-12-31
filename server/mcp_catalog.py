@@ -18,13 +18,27 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 CATALOG_PATH = ROOT / "system" / "mcp-catalog.json"
 
-# Heuristic tên tool → nghi là "ghi" (fallback khi connector không khai tool_meta - vd custom).
-# LƯU Ý: đây là denylist heuristic, connector lạ vẫn có thể lọt tool ghi tên khác thường -
-# catalog connector chính chủ luôn khai tool_meta tường minh, custom thì khuyến nghị deny_tools.
+# Heuristic tên tool (fallback khi connector không khai tool_meta - vd custom).
+# Tool không khai chỉ được coi là "đọc" khi tên có ĐỘNG TỪ ĐỌC rõ ràng (READ_HINTS, khớp theo
+# từ nguyên vẹn sau khi tách snake_case/camelCase) và không dính dấu hiệu ghi nào. Tên mơ hồ
+# kiểu manage_task / handle_ticket / do_action / run_job → "ghi" (fail-closed): mức Chỉ đọc
+# chặn, mức Ghi nháp chạy được. Catalog connector chính chủ luôn khai tool_meta tường minh,
+# khai đó vẫn thắng heuristic này.
 WRITE_HINTS = ("create", "update", "delete", "add", "remove", "edit", "send", "set",
                "cancel", "refund", "pay", "post", "write", "upsert", "order", "purchase", "transaction",
                "reply", "accept", "invite", "join", "approve", "deploy", "publish", "upload",
                "execute", "submit", "launch", "react", "block", "kick")
+READ_HINTS = frozenset(("get", "list", "search", "fetch", "view", "read", "describe", "show",
+                        "find", "query", "count", "check", "lookup", "retrieve", "inspect",
+                        "status", "health", "ping"))
+
+
+def _co_dong_tu_doc(ten_tool):
+    """True khi tên tool chứa một động từ đọc nguyên vẹn: list_domains, getDNSRecords,
+    search-docs đều được; manage_task, run_job, target_listeners thì không ('get' nằm
+    trong 'target' không tính)."""
+    tach_camel = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", ten_tool or "")
+    return any(tu in READ_HINTS for tu in re.split(r"[^a-z]+", tach_camel.lower()))
 
 PERM_RANK = {"readonly": 0, "safe": 1, "full": 2}
 # "gated" (0.207.0, team_gate.py): a Team step that needs the owner's approval for outside actions. Caps like auto, so
@@ -530,7 +544,9 @@ def classify(connector, tool, args=None):
         return "read"   # đa hành động, chưa có args → xem ghi chú docstring
     if any(h in t for h in WRITE_HINTS):
         return "write"
-    return "read"
+    # Không khai + không động từ đọc rõ ràng → coi là ghi. Trước đây nhánh này trả "read",
+    # nên tool ghi tên hiền (manage_task...) lọt qua mức Chỉ đọc của bot nhóm ca trực.
+    return "read" if _co_dong_tu_doc(tool) else "write"
 
 
 def effective_perm(perm, mode):
